@@ -17,11 +17,15 @@ func (plan *Plan) SelectPrepare(ast *parser.SelectTree) (filteredPipe chan *node
 		table = plan.table
 		p     *page.Page
 	)
-	// Get the start of table
-	if plan.cursor, err = table.Seek(0); err != nil {
+	// Hold a read lock for the complete leaf-chain walk so concurrent INSERT
+	// cannot mutate pages while the Volcano pipeline is consuming them.
+	table.ReadLock()
+	if plan.cursor, err = table.SeekLocked(0); err != nil {
+		table.ReadUnlock()
 		return
 	}
 	if p, err = table.Pager.GetPage(plan.cursor.PageIdx); err != nil {
+		table.ReadUnlock()
 		return
 	}
 	// If the key not found in the table and the page to insert that key
@@ -40,6 +44,7 @@ func (plan *Plan) SelectPrepare(ast *parser.SelectTree) (filteredPipe chan *node
 			row *node.Row
 		)
 		defer close(out)
+		defer table.ReadUnlock()
 		for {
 			if row, err = plan.fetchRow(table); err != nil {
 				plan.ErrorsPipe <- err
