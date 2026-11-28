@@ -2,10 +2,13 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -32,6 +35,23 @@ func testTable(t *testing.T) (*page.Table, func()) {
 	return table, func() { _ = db.Close(table); _ = os.Remove(file) }
 }
 
+func request(t *testing.T, client *http.Client, endpoint, query string) string {
+	t.Helper()
+	resp, err := client.Get(endpoint + "?q=" + url.QueryEscape(query))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, body = %q", resp.StatusCode, body)
+	}
+	return string(body)
+}
+
 func TestConcurrentQueries(t *testing.T) {
 	table, cleanup := testTable(t)
 	defer cleanup()
@@ -52,9 +72,103 @@ func TestConcurrentQueries(t *testing.T) {
 				return
 			}
 			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				errs <- err
+				return
+			}
 			if resp.StatusCode != http.StatusOK {
 				errs <- fmt.Errorf("status = %d", resp.StatusCode)
+				return
 			}
+			lines := strings.Split(strings.TrimSpace(string(body)), "\n")
+			if len(lines) != 512 {
+				errs <- fmt.Errorf("rows = %d, want 512", len(lines))
+				return
+			}
+			for id, line := range lines {
+				if line != strconv.Itoa(id) {
+					errs <- fmt.Errorf("row %d = %q, want %d", id, line, id)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+}
+
+func insertQuery(id int) string {
+	return fmt.Sprintf(
+		"INSERT INTO table (id, sex, age, username, email, phone) VALUES (%d, m, %d, user-%d, email-%d, phone-%d)",
+		id, id%120, id, id, id,
+	)
+}
+
+func TestConcurrentInserts(t *testing.T) {
+	table, cleanup := testTable(t)
+	defer cleanup()
+
+	ts := httptest.NewServer(newHandler(table))
+	defer ts.Close()
+	client := ts.Client()
+
+	const inserts = 48
+	var wg sync.WaitGroup
+	errs := make(chan error, inserts)
+	for id := 1000; id < 1000+inserts; id++ {
+		id := id
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			body := request(t, client, ts.URL+"/exec", insertQuery(id))
+			if body != "1" {
+				errs <- fmt.Errorf("insert %d response = %q", id, body)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+
+	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 999 LIMIT 48")
+	lines := strings.Split(strings.TrimSpace(body), "\n")
+	if len(lines) != inserts {
+		t.Fatalf("inserted rows = %d, want %d", len(lines), inserts)
+	}
+}
+
+func TestConcurrentInsertAndSelect(t *testing.T) {
+	table, cleanup := testTable(t)
+	defer cleanup()
+
+	ts := httptest.NewServer(newHandler(table))
+	defer ts.Close()
+	client := ts.Client()
+
+	const inserts = 48
+	var wg sync.WaitGroup
+	errs := make(chan error, inserts)
+	for id := 2000; id < 2000+inserts; id++ {
+		id := id
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if body := request(t, client, ts.URL+"/exec", insertQuery(id)); body != "1" {
+				errs <- fmt.Errorf("insert %d response = %q", id, body)
+			}
+		}()
+	}
+	for i := 0; i < inserts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 0 LIMIT 512")
 		}()
 	}
 	wg.Wait()
