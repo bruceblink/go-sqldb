@@ -86,16 +86,17 @@ func TestConcurrentQueries(t *testing.T) {
 				errs <- fmt.Errorf("rows = %d, want 512", len(lines))
 				return
 			}
-			seen := make(map[string]bool, len(lines))
+			seen := make(map[int]bool, len(lines))
 			for _, line := range lines {
-				if seen[line] || line < "0" || line > "511" {
+				id, err := strconv.Atoi(line)
+				if err != nil || id < 0 || id >= 512 || seen[id] {
 					errs <- fmt.Errorf("unexpected or duplicate row id %q", line)
 					return
 				}
-				seen[line] = true
+				seen[id] = true
 			}
 			for id := 0; id < 512; id++ {
-				if !seen[strconv.Itoa(id)] {
+				if !seen[id] {
 					errs <- fmt.Errorf("missing row id %d", id)
 					return
 				}
