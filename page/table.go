@@ -2,6 +2,7 @@ package page
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/bruceblink/go-sqldb/node"
 )
@@ -9,11 +10,23 @@ import (
 type Table struct {
 	Pager       *Pager
 	RootPageIdx uint32
+	mu          sync.RWMutex
 }
 
 // Seek the page of key, if not exist then return the place key should be
 // for the later INSERT.
 func (table *Table) Seek(key uint32) (cursor *Cursor, err error) {
+	table.mu.RLock()
+	defer table.mu.RUnlock()
+	return table.seek(key)
+}
+
+// SeekLocked finds a cursor while the caller holds the table read or write lock.
+func (table *Table) SeekLocked(key uint32) (cursor *Cursor, err error) {
+	return table.seek(key)
+}
+
+func (table *Table) seek(key uint32) (cursor *Cursor, err error) {
 	var (
 		rootPage *Page
 	)
@@ -32,12 +45,14 @@ func (table *Table) Seek(key uint32) (cursor *Cursor, err error) {
 }
 
 func (table *Table) Insert(row *node.Row) (err error) {
+	table.mu.Lock()
+	defer table.mu.Unlock()
 	var (
 		p   *Page
 		cur *Cursor
 	)
 
-	if cur, err = table.Seek(row.Id); err != nil {
+	if cur, err = table.seek(row.Id); err != nil {
 		return
 	}
 	if p, err = table.Pager.GetPage(cur.PageIdx); err != nil {
@@ -215,6 +230,12 @@ func (table *Table) InternalNodeInsert(parentPageIdx uint32, childPageIdx uint32
 	}
 	return
 }
+
+// ReadLock holds the table stable while a query walks its leaf chain.
+func (table *Table) ReadLock() { table.mu.RLock() }
+
+// ReadUnlock releases a lock acquired with ReadLock.
+func (table *Table) ReadUnlock() { table.mu.RUnlock() }
 
 func (table *Table) Select() {
 
