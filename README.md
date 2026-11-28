@@ -1,21 +1,71 @@
 # go-sqldb
 
-一个从零实现数据库的 Go 教学项目。
+从零实现数据库的 Go 教学项目。
 
-主线从内存 KV 开始，逐步实现 B+Tree、Pager、持久化恢复、表与索引、事务、并发控制、SQL、CLI 和 HTTP 适配。每个阶段都以独立测试和不可变 tag 作为学习快照。
+本仓库已经从全新根提交开始，不再承载旧版固定 Row、旧 Pager/B+Tree、SQL parser 和 HTTP 示例的历史实现。新的主线按照“先存储、后持久化、再事务/并发、最后 SQL 与适配层”的顺序逐步构建。
 
-## 当前阶段
+## 学习目标
 
-当前从全新仓库历史开始，第一阶段是内存 KV：
+通过一组可 checkout 的阶段 tag，理解数据库从底层到上层的完整演进：
+
+1. 内存 KV 与有序范围扫描
+2. B+Tree 查找、叶链、分裂和删除
+3. 固定页与 PageCache
+4. WAL/提交边界和崩溃恢复
+5. Table、Schema、Codec 与主键
+6. 二级索引和范围查询
+7. 原子事务与回滚
+8. 并发控制与隔离边界
+9. 受控 SQL Parser
+10. Query Engine、CLI 和 HTTP Adapter
+
+完整路线、每阶段的设计问题、不变量、测试和出口条件见：
+[docs/tutorial/DEVELOPMENT_PLAN.md](docs/tutorial/DEVELOPMENT_PLAN.md)
+
+教程入口见：
+[docs/tutorial/README.md](docs/tutorial/README.md)
+
+## 当前阶段：Stage 01 内存 KV
+
+当前只实现数据库最小的 key/value 契约：
+
+- Get、Set、Delete
+- 半开区间 `[start, end)` 有序扫描
+- 输入和输出 buffer 隔离
+- 快照迭代器，不跨用户代码持有锁
+
+代码位置：
+
+`stages/stage01/kv`
+
+当前明确不包含：
+
+- 文件和 Pager
+- B+Tree
+- Schema 和 SQL
+- 事务与崩溃恢复
+- HTTP 服务
+
+## 运行测试
+
+需要 Go 1.27.4：
 
 ```bash
 go test ./...
 go test -race ./...
+go vet ./...
 ```
 
-详细路线见 [docs/tutorial/DEVELOPMENT_PLAN.md](docs/tutorial/DEVELOPMENT_PLAN.md)。
+只运行 Stage 01：
 
-## 学习方式
+```bash
+go test ./stages/stage01/kv
+go test -race ./stages/stage01/kv
+```
+
+## 按阶段学习
+
+阶段 tag 是不可变的教学快照。完成某一阶段后，先通过普通测试和 race 测试，再冻结 tag：
 
 ```bash
 git checkout stage-01-memory-kv
@@ -23,4 +73,65 @@ go test ./...
 go test -race ./...
 ```
 
-本项目优先教学清晰度和可验证性，不追求生产数据库功能。
+后续阶段依次为：
+
+```text
+stage-01-memory-kv
+stage-02-btree
+stage-03-pager
+stage-04-durable-kv
+stage-05-table
+stage-06-index
+stage-07-transactions
+stage-08-concurrency
+stage-09-sql-parser
+stage-10-query-engine
+stage-11-cli
+stage-12-http
+```
+
+tag 不是生产版本号，而是可复现的学习节点。每个 tag 必须指向已经合并且 CI 通过的 commit。
+
+## 目录结构
+
+```text
+.
+├── .github/workflows/       # Go 1.27.4 测试和 race CI
+├── docs/tutorial/            # 总计划、阶段说明和验收标准
+├── stages/stage01/kv/       # Stage 01 内存 KV
+├── go.mod
+└── README.md
+```
+
+后续阶段继续放在 `stages/stageNN`，待接口稳定后再收敛到清晰的 `internal/` 包。
+
+## 开发工作流
+
+每个阶段遵循同一套流程：
+
+1. 从上一个阶段 tag 创建阶段分支。
+2. 先写阶段 README、接口和失败测试。
+3. 实现最小正确版本，不提前引入后续层。
+4. 通过 `go test ./...`、`go test -race ./...` 和 `go vet ./...`。
+5. 提交 PR，完成自审后按 rebase 合并。
+6. 合并 commit 冻结后创建阶段 tag。
+7. 下一阶段只从已冻结 tag 开始。
+
+如果发现缺陷，不移动已有 tag；用修复 PR 和修订 tag 保留失败与修复过程。
+
+## 设计原则
+
+- 存储层不依赖 SQL、HTTP 或业务 Row。
+- 正确性优先于性能。
+- 恢复和事务边界先于并发优化。
+- race detector 不能替代事务模型测试。
+- 不用增加超时掩盖死锁、泄漏或数据丢失。
+- 每个阶段都明确“做什么”和“暂时不做什么”。
+
+## 参考路线
+
+本项目的阶段顺序参考：
+
+- [Build Your Own Database From Scratch in Go](https://build-your-own.org/database/)
+
+该教程的核心思想是从 B+Tree 和持久化开始，逐步构建表、索引、事务、并发和 SQL。本仓库将这条路线拆成更小、可测试、可 checkout 的 Go 学习阶段。
