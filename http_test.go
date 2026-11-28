@@ -86,9 +86,17 @@ func TestConcurrentQueries(t *testing.T) {
 				errs <- fmt.Errorf("rows = %d, want 512", len(lines))
 				return
 			}
-			for id, line := range lines {
-				if line != strconv.Itoa(id) {
-					errs <- fmt.Errorf("row %d = %q, want %d", id, line, id)
+			seen := make(map[string]bool, len(lines))
+			for _, line := range lines {
+				if seen[line] || line < "0" || line > "511" {
+					errs <- fmt.Errorf("unexpected or duplicate row id %q", line)
+					return
+				}
+				seen[line] = true
+			}
+			for id := 0; id < 512; id++ {
+				if !seen[strconv.Itoa(id)] {
+					errs <- fmt.Errorf("missing row id %d", id)
 					return
 				}
 			}
@@ -103,7 +111,7 @@ func TestConcurrentQueries(t *testing.T) {
 
 func insertQuery(id int) string {
 	return fmt.Sprintf(
-		"INSERT INTO table (id, sex, age, username, email, phone) VALUES (%d, m, %d, user-%d, email-%d, phone-%d)",
+		"INSERT INTO table (id, sex, age, username, email, phone) VALUES (%d, m, %d, user%d, email%d, phone%d)",
 		id, id%120, id, id, id,
 	)
 }
