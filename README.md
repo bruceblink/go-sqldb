@@ -67,3 +67,7 @@
 1. [CockroachDB](https://github.com/cockroachdb/cockroach)
 1. [Let's Build a Simple Database](https://cstack.github.io/db_tutorial/)
 
+
+## 分阶段学习路线
+
+项目现在按 `stage-*` tag 演进，完整路线见 [`docs/tutorial/README.md`](docs/tutorial/README.md)。推荐先 checkout `stage-00-legacy` 了解旧实现，再从 `stage-01-memory-kv` 开始从零实现数据库。每个阶段都必须通过自身测试和 `go test -race ./...`，再进入下一个阶段。
