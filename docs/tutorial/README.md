@@ -16,7 +16,6 @@
 
 | Tag | 模块 | 学习目标 | 验收 |
 | --- | --- | --- | --- |
-| `stage-00-legacy` | 现状基线 | 记录旧实现和已知问题 | 旧测试通过 |
 | `stage-01-memory-kv` | 内存 KV | key/value、排序、范围扫描 | CRUD + 顺序扫描 |
 | `stage-02-btree` | B+Tree | 节点、分裂、查找、删除 | 随机操作模型测试 |
 | `stage-03-pager` | Pager | 固定页、缓存、刷盘 | 重启后数据一致 |
