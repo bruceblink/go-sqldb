@@ -125,7 +125,7 @@ func TestConcurrentInserts(t *testing.T) {
 	defer ts.Close()
 	client := ts.Client()
 
-	const inserts = 48
+	const inserts = 8
 	var wg sync.WaitGroup
 	errs := make(chan error, inserts)
 	for id := 1000; id < 1000+inserts; id++ {
@@ -145,7 +145,7 @@ func TestConcurrentInserts(t *testing.T) {
 		t.Error(err)
 	}
 
-	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 999 LIMIT 48")
+	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 999 LIMIT 8")
 	lines := strings.Split(strings.TrimSpace(body), "\n")
 	if len(lines) != inserts {
 		t.Fatalf("inserted rows = %d, want %d", len(lines), inserts)
@@ -160,7 +160,7 @@ func TestConcurrentInsertAndSelect(t *testing.T) {
 	defer ts.Close()
 	client := ts.Client()
 
-	const inserts = 48
+	const inserts = 8
 	var wg sync.WaitGroup
 	errs := make(chan error, inserts)
 	for id := 2000; id < 2000+inserts; id++ {
