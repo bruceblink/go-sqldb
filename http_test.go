@@ -130,8 +130,6 @@ func TestConcurrentQueries(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
-	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 1999 LIMIT 8")
-	assertIDs(t, body, 2000, inserts)
 }
 
 func insertQuery(id int) string {
@@ -206,4 +204,6 @@ func TestConcurrentInsertAndSelect(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
+	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 1999 LIMIT 8")
+	assertIDs(t, body, 2000, inserts)
 }
