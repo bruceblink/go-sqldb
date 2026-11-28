@@ -54,7 +54,6 @@ KV contract
 
 | 阶段 | 建议 tag | 主要产物 | 必须回答的问题 |
 | --- | --- | --- | --- |
-| 00 | stage-00-legacy | 当前旧实现快照 | 旧系统到底有哪些语义和缺陷？ |
 | 01 | stage-01-memory-kv | 内存 KV + Iterator | key/value 的最小契约是什么？ |
 | 02 | stage-02-btree | 内存 B+Tree | 查找、叶链、分裂和删除如何保持有序？ |
 | 03 | stage-03-pager | 固定页 + PageCache | 内存结构如何映射到文件页？ |
@@ -71,19 +70,6 @@ KV contract
 Tag 是教学快照，不代表 semver 发布版本。每个 tag 必须指向一个已合并、CI 通过的 commit，且 checkout 后可以独立运行该阶段的测试。
 
 ## 4. 各阶段详细计划
-
-### Stage 00：Legacy baseline
-
-**任务**
-
-- 固定当前旧实现、旧测试、已知缺陷和迁移说明。
-- 不再向旧 handler 增加新数据库能力。
-- 为后续行为差异建立记录：固定 Row、旧 INSERT/SELECT、分页边界、并发测试。
-
-**出口条件**
-
-- `go test ./...` 和 `go test -race ./...` 通过。
-- 文档明确旧实现仅供对照，不是新架构依赖。
 
 ### Stage 01：Memory KV
 
@@ -311,15 +297,11 @@ Tag 是教学快照，不代表 semver 发布版本。每个 tag 必须指向一
 
 ## 8. 当前执行顺序
 
-当前已完成：
-
-- PR #4：阶段化教程和架构边界；
-- PR #5：Stage 01 内存 KV；
-- PR #2/#3：旧实现并发测试和同步修复。
+当前是全新根提交，只保留教程计划、Stage 01 内存 KV 和 CI。
 
 下一步：
 
-1. 创建 `stage-00-legacy`、`stage-01-memory-kv` 纯 tag；
+1. 创建 `stage-01-memory-kv` 纯 tag；
 2. 实现 Stage 02 B+Tree，优先完成 leaf、split、range scan；
 3. 为 Stage 02 增加随机模型测试和树不变量检查；
 4. 再进入 Pager，不把未解决的大规模 split 缺陷带入持久化阶段。
