@@ -52,6 +52,28 @@ func request(t *testing.T, client *http.Client, endpoint, query string) string {
 	return string(body)
 }
 
+
+func assertIDs(t *testing.T, body string, first, count int) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSpace(body), "\n")
+	if len(lines) != count {
+		t.Fatalf("rows = %d, want %d", len(lines), count)
+	}
+	seen := make(map[int]bool, len(lines))
+	for _, line := range lines {
+		id, err := strconv.Atoi(line)
+		if err != nil || id < first || id >= first+count || seen[id] {
+			t.Fatalf("unexpected or duplicate row id %q", line)
+		}
+		seen[id] = true
+	}
+	for id := first; id < first+count; id++ {
+		if !seen[id] {
+			t.Fatalf("missing row id %d", id)
+		}
+	}
+}
+
 func TestConcurrentQueries(t *testing.T) {
 	table, cleanup := testTable(t)
 	defer cleanup()
@@ -108,6 +130,8 @@ func TestConcurrentQueries(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
+	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 1999 LIMIT 8")
+	assertIDs(t, body, 2000, inserts)
 }
 
 func insertQuery(id int) string {
@@ -146,10 +170,7 @@ func TestConcurrentInserts(t *testing.T) {
 	}
 
 	body := request(t, client, ts.URL+"/query", "SELECT id FROM table WHERE id > 999 LIMIT 8")
-	lines := strings.Split(strings.TrimSpace(body), "\n")
-	if len(lines) != inserts {
-		t.Fatalf("inserted rows = %d, want %d", len(lines), inserts)
-	}
+	assertIDs(t, body, 1000, inserts)
 }
 
 func TestConcurrentInsertAndSelect(t *testing.T) {
