@@ -32,7 +32,15 @@ func TestTreeDeleteAcrossLeaves(t *testing.T) {
 	tree := NewWithOrder(3)
 	for i := 0; i < 80; i++ { _ = tree.Set(key(i), key(i)) }
 	for i := 0; i < 80; i += 2 { _ = tree.Delete(key(i)) }
-	assertScan(t, tree.Scan(nil, nil), 1, 80)
+	it := tree.Scan(nil, nil)
+	count := 0
+	for it.Next() {
+		n := 0
+		fmt.Sscanf(string(it.Key()), "%d", &n)
+		if n%2 == 0 { t.Fatalf("deleted even key returned: %d", n) }
+		count++
+	}
+	if count != 40 { t.Fatalf("scan count %d, want 40", count) }
 	for i := 1; i < 80; i += 2 { if _, ok := tree.Get(key(i)); !ok { t.Fatalf("missing %d", i) } }
 }
 
