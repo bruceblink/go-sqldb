@@ -1,9 +1,11 @@
 package table
 
 import (
+ "bytes"
  "errors"
  "path/filepath"
  "testing"
+ "sync"
 
  "github.com/bruceblink/go-sqldb/stages/stage04/durablekv"
  "github.com/bruceblink/go-sqldb/stages/stage05/codec"
@@ -36,3 +38,26 @@ func TestSchemaMismatch(t *testing.T){
  if _,err=Open(s,bad);!errors.Is(err,ErrSchemaMismatch){t.Fatal(err)}
  _=s.Close()
 }
+
+func TestConcurrentInsertSingleWinner(t *testing.T) {
+ s:=users(); fake:=newMemoryKV(); tab,err:=Open(fake,s);if err!=nil{t.Fatal(err)}
+ const n=32; results:=make(chan error,n);start:=make(chan struct{})
+ for i:=0;i<n;i++{go func(){<-start;results<-tab.Insert(user(7,"same"))}()}
+ close(start);wins:=0;duplicates:=0
+ for i:=0;i<n;i++{switch err:=<-results{case nil:wins++;case ErrDuplicateKey:duplicates++;default:t.Fatal(err)}}
+ if wins!=1||duplicates!=n-1{t.Fatalf("wins=%d duplicates=%d",wins,duplicates)}
+}
+func TestPrimaryKeyOrder(t *testing.T) {
+ tab:=&Table{schema:users()}
+ ints:=[][]byte{}
+ for _,v:=range []int64{-1,0,1}{k,err:=tab.primaryValue(codec.Value{Type:codec.Int64,Int64:v});if err!=nil{t.Fatal(err)};ints=append(ints,k)}
+ if !(bytes.Compare(ints[0],ints[1])<0&&bytes.Compare(ints[1],ints[2])<0){t.Fatalf("integer keys not ordered: %x",ints)}
+ strings:=[][]byte{}
+ for _,v:=range []string{"aa","z","za"}{k,err:=tab.primaryValue(codec.Value{Type:codec.Int64,Int64:int64(len(v))});if err!=nil{t.Fatal(err)};strings=append(strings,orderedBytes([]byte(v)))}
+ if !(bytes.Compare(strings[0],strings[1])<0&&bytes.Compare(strings[1],strings[2])<0){t.Fatalf("string encodings not ordered: %x",strings)}
+}
+type memoryKV struct{mu sync.Mutex; data map[string][]byte}
+func newMemoryKV()*memoryKV{return &memoryKV{data:map[string][]byte{}}}
+func(m *memoryKV)Get(k []byte)([]byte,bool){m.mu.Lock();defer m.mu.Unlock();v,ok:=m.data[string(k)];return append([]byte(nil),v...),ok}
+func(m *memoryKV)Set(k,v []byte)error{m.mu.Lock();defer m.mu.Unlock();m.data[string(k)]=append([]byte(nil),v...);return nil}
+func(m *memoryKV)Delete(k []byte)error{m.mu.Lock();defer m.mu.Unlock();delete(m.data,string(k));return nil}
