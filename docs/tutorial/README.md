@@ -20,7 +20,7 @@
 | `stage-02-btree` | B+Tree | 节点、分裂、查找、删除 | 随机操作模型测试 |
 | `stage-03-pager` | Pager | 固定页、缓存、刷盘 | 重启后数据一致 |
 | `stage-04-durable-kv` | 持久化 KV | WAL/提交边界/恢复 | 截断日志恢复 |
-| `stage-05-table` | 表模型 | Schema、主键、编码 | 插入、查找、范围 |
+| `stage-05-table` | 表模型 | Schema、主键、编码 | 插入、查找、重启恢复 |
 | `stage-06-index` | 索引 | 二级索引、索引一致性 | 更新/删除索引校验 |
 | `stage-07-tx` | 事务 | 原子提交、回滚、快照 | commit/abort 测试 |
 | `stage-08-concurrency` | 并发控制 | 冲突检测、隔离边界 | race + 并发模型测试 |
@@ -36,7 +36,7 @@ go test ./...
 go test -race ./...
 ```
 
-阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。Stage 02 的详细实现说明见 [`stage-02-btree.md`](stage-02-btree.md)，Stage 03 的详细实现说明见 [`stage-03-pager.md`](stage-03-pager.md)，Stage 04 的设计说明见 [`stage-04-wal.md`](stage-04-wal.md)。主分支只接收已经通过前一阶段契约的代码。
+阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。Stage 02 的详细实现说明见 [`stage-02-btree.md`](stage-02-btree.md)，Stage 03 的详细实现说明见 [`stage-03-pager.md`](stage-03-pager.md)，Stage 04 的设计说明见 [`stage-04-wal.md`](stage-04-wal.md)，Stage 05 的设计说明见 [`stage-05-table.md`](stage-05-table.md)。主分支只接收已经通过前一阶段契约的代码。
 
 ## 与 Build Your Own Database 的关系
 
