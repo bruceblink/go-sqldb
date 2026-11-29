@@ -44,7 +44,7 @@ func TestConcurrentInsertSingleWinner(t *testing.T) {
  const n=32; results:=make(chan error,n);start:=make(chan struct{})
  for i:=0;i<n;i++{go func(){<-start;results<-tab.Insert(user(7,"same"))}()}
  close(start);wins:=0;duplicates:=0
- for i:=0;i<n;i++{switch err:=<-results{case nil:wins++;case ErrDuplicateKey:duplicates++;default:t.Fatal(err)}}
+ for i:=0;i<n;i++{err:=<-results;switch err{case nil:wins++;case ErrDuplicateKey:duplicates++;default:t.Fatal(err)}}
  if wins!=1||duplicates!=n-1{t.Fatalf("wins=%d duplicates=%d",wins,duplicates)}
 }
 func TestPrimaryKeyOrder(t *testing.T) {
