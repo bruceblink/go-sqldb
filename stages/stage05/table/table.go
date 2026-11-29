@@ -45,10 +45,12 @@ func(t *Table) Schema() codec.Schema{return t.schema}
 func(t *Table) Insert(row map[string]codec.Value) error {
  t.mu.Lock();defer t.mu.Unlock()
  key,err:=t.primary(row);if err!=nil{return err}
- legacy,err:=t.legacyValue(row[t.schema.PrimaryKey]);if err!=nil{return err}
+ legacy,err:=t.legacyOrderedValue(row[t.schema.PrimaryKey]);if err!=nil{return err}
+ legacyLength,err:=t.legacyValue(row[t.schema.PrimaryKey]);if err!=nil{return err}
  current:=t.rowKey(key)
  if _,ok:=t.store.Get(current);ok{return ErrDuplicateKey}
  if _,ok:=t.store.Get(legacy);ok{return ErrDuplicateKey}
+ if _,ok:=t.store.Get(legacyLength);ok{return ErrDuplicateKey}
  value,err:=codec.Encode(t.schema,row);if err!=nil{return err}
  return t.store.Set(current,value)
 }
@@ -56,12 +58,13 @@ func(t *Table) Get(key codec.Value)(map[string]codec.Value,error) {
  t.mu.Lock();defer t.mu.Unlock()
  encoded,err:=t.primaryValue(key);if err!=nil{return nil,err}
  value,ok:=t.store.Get(t.rowKey(encoded));if !ok {legacy,err:=t.legacyValue(key);if err!=nil{return nil,err};value,ok=t.store.Get(legacy)}
+ if !ok {legacy,err:=t.legacyValue(key);if err!=nil{return nil,err};value,ok=t.store.Get(legacy)}
  if !ok{return nil,ErrNotFound};return codec.Decode(t.schema,value)
 }
 func(t *Table) Update(key codec.Value,row map[string]codec.Value) error {
  t.mu.Lock();defer t.mu.Unlock()
  old,err:=t.primaryValue(key);if err!=nil{return err}
- current:=t.rowKey(old);if _,ok:=t.store.Get(current);!ok {current,err=t.legacyValue(key);if err!=nil{return err}}
+ current:=t.rowKey(old);if _,ok:=t.store.Get(current);!ok {current,err=t.legacyOrderedValue(key);if err!=nil{return err};if _,ok:=t.store.Get(current);!ok {current,err=t.legacyValue(key);if err!=nil{return err}}}
  raw,ok:=t.store.Get(current);if !ok{return ErrNotFound}
  if _,err:=codec.Decode(t.schema,raw);err!=nil{return err}
  supplied,err:=t.primary(row);if err!=nil{return err};if !bytes.Equal(old,supplied){return ErrPrimaryKey}
@@ -70,7 +73,7 @@ func(t *Table) Update(key codec.Value,row map[string]codec.Value) error {
 func(t *Table) Delete(key codec.Value) error {
  t.mu.Lock();defer t.mu.Unlock()
  encoded,err:=t.primaryValue(key);if err!=nil{return err}
- current:=t.rowKey(encoded);if _,ok:=t.store.Get(current);!ok {current,err=t.legacyValue(key);if err!=nil{return err}}
+ current:=t.rowKey(encoded);if _,ok:=t.store.Get(current);!ok {current,err=t.legacyOrderedValue(key);if err!=nil{return err};if _,ok:=t.store.Get(current);!ok {current,err=t.legacyValue(key);if err!=nil{return err}}}
  if _,ok:=t.store.Get(current);!ok{return ErrNotFound};return t.store.Delete(current)
 }
 func(t *Table) primary(row map[string]codec.Value)([]byte,error){v,ok:=row[t.schema.PrimaryKey];if !ok||v.Null{return nil,ErrPrimaryKey};return t.primaryValue(v)}
@@ -82,6 +85,18 @@ func(t *Table) primaryValue(v codec.Value)([]byte,error){
  case codec.String:out=append(out,orderedBytes([]byte(v.String))...)
  case codec.Bytes:out=append(out,orderedBytes(v.Bytes)...)
  default:return nil,ErrPrimaryKey};return out,nil
+}
+func(t *Table) legacyOrderedValue(v codec.Value)([]byte,error) {
+ if v.Null{return nil,ErrPrimaryKey}
+ out:=[]byte{byte(v.Type)}
+ switch v.Type {
+ case codec.Bool:if v.Bool{out=append(out,1)}else{out=append(out,0)}
+ case codec.Int64:var b [8]byte;binary.BigEndian.PutUint64(b[:],uint64(v.Int64)^(uint64(1)<<63));out=append(out,b[:]...)
+ case codec.String:out=append(out,orderedBytes([]byte(v.String))...)
+ case codec.Bytes:out=append(out,orderedBytes(v.Bytes)...)
+ default:return nil,ErrPrimaryKey
+ }
+ return []byte(fmt.Sprintf("%s/row/%s",t.prefix,hex.EncodeToString(out))),nil
 }
 func(t *Table) legacyValue(v codec.Value)([]byte,error) {
  if v.Null{return nil,ErrPrimaryKey}
