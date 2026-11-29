@@ -36,7 +36,7 @@ go test ./...
 go test -race ./...
 ```
 
-阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。Stage 02 的详细实现说明见 [`stage-02-btree.md`](stage-02-btree.md)，Stage 03 的详细实现说明见 [`stage-03-pager.md`](stage-03-pager.md)。主分支只接收已经通过前一阶段契约的代码。
+阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。Stage 02 的详细实现说明见 [`stage-02-btree.md`](stage-02-btree.md)，Stage 03 的详细实现说明见 [`stage-03-pager.md`](stage-03-pager.md)，Stage 04 的设计说明见 [`stage-04-wal.md`](stage-04-wal.md)。主分支只接收已经通过前一阶段契约的代码。
 
 ## 与 Build Your Own Database 的关系
 
