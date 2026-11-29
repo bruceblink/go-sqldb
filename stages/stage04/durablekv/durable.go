@@ -13,6 +13,7 @@ type Store struct {
  mu sync.Mutex
  mem *kv.Memory
  log *wal.Writer
+ txn uint64
 }
 
 func Open(path string) (*Store,error) {
@@ -23,23 +24,23 @@ func Open(path string) (*Store,error) {
  })
  if err!=nil && !errors.Is(err,os.ErrNotExist) { return nil,err }
  log,err:=wal.Open(path);if err!=nil{return nil,err}
- return &Store{mem:mem,log:log},nil
+ return &Store{mem:mem,log:log,txn:log.AvailableTxn()},nil
 }
 
 func (s *Store) Get(key []byte)([]byte,bool){return s.mem.Get(key)}
 
 func (s *Store) Set(key,value []byte) error {
  s.mu.Lock();defer s.mu.Unlock()
- if _,err:=s.log.Append(1,key,value,false);err!=nil{return err}
- if err:=s.log.Commit(1);err!=nil{return err}
+ if _,err:=s.log.Append(s.txn,key,value,false);err!=nil{return err}
+ if err:=s.log.Commit(s.txn);err!=nil{return err}
  if err:=s.log.Sync();err!=nil{return err}
  return s.mem.Set(key,value)
 }
 
 func (s *Store) Delete(key []byte) error {
  s.mu.Lock();defer s.mu.Unlock()
- if _,err:=s.log.Append(1,key,nil,true);err!=nil{return err}
- if err:=s.log.Commit(1);err!=nil{return err}
+ if _,err:=s.log.Append(s.txn,key,nil,true);err!=nil{return err}
+ if err:=s.log.Commit(s.txn);err!=nil{return err}
  if err:=s.log.Sync();err!=nil{return err}
  return s.mem.Delete(key)
 }
