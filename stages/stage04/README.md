@@ -1,7 +1,9 @@
-# Stage 04：WAL 与恢复
+# Stage 04：WAL writer 与 recovery
 
-本阶段从 stage-03-pager 开始，设计并实现 append-only WAL。第一版只持久化逻辑 KV mutation 和 commit record，不序列化 B+Tree 节点。
+本阶段实现设计文档中定义的最小 append-only WAL。
 
-验收重点：记录格式、CRC、序列号、提交边界、尾部截断、未提交记录丢弃、损坏记录报错和恢复幂等。
-
-当前只提交设计与失败矩阵，具体 writer/recovery 实现将在后续 PR 中完成。
+- 固定 header、版本、类型、序列号、事务号、长度字段和 CRC32。
+- Append 写入 mutation，Commit 写入独立 commit record。
+- Replay 只应用拥有完整 commit record 的 mutation 批次。
+- 文件尾部部分记录按崩溃尾部处理并忽略；完整记录 CRC 错误明确报错。
+- 当前不包含 checkpoint、事务 API、并发控制和 B+Tree 页编码。
