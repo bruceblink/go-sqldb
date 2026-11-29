@@ -27,6 +27,6 @@ func TestSharedStoreHandlesHaveAtomicInsert(t *testing.T){
  results:=make(chan error,32);start:=make(chan struct{});var wg sync.WaitGroup
  for i:=0;i<16;i++{wg.Add(2);go func(){defer wg.Done();<-start;results<-a.Insert(user(11,"a"))}();go func(){defer wg.Done();<-start;results<-b.Insert(user(11,"b"))}()}
  close(start);wg.Wait();wins,dups:=0,0
- for i:=0;i<32;i++{switch err:=<-results{case nil:wins++;case ErrDuplicateKey:dups++;default:t.Fatal(err)}}
+ for i:=0;i<32;i++{err:=<-results;switch err{case nil:wins++;case ErrDuplicateKey:dups++;default:t.Fatal(err)}}
  if wins!=1||dups!=31{t.Fatalf("wins=%d dups=%d",wins,dups)}
 }
