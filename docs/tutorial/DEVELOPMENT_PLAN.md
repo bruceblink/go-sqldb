@@ -301,4 +301,4 @@ Stage 03 只完成固定页与 PageCache，因此 Stage 04 先选择 append-only
 
 ## 8. 当前执行顺序
 
-Stage 01、02、03 已冻结并发布。下一步先完成 Stage 04 WAL 的设计、失败矩阵和逻辑 KV 恢复实现，再讨论持久化 B+Tree 页编码。
+Stage 01、02、03、04 已冻结并发布。下一步从 stage-04-durable-kv 开始完成 Stage 05 的 Table、Schema、Codec 和主键建模，再进入二级索引。
