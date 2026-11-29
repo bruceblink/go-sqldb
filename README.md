@@ -25,24 +25,24 @@
 教程入口见：
 [docs/tutorial/README.md](docs/tutorial/README.md)
 
-## 当前阶段：Stage 02 内存 B+Tree
+## 当前阶段：Stage 03 固定页与 PageCache
 
-当前已经在 Stage 01 契约之上实现内存 B+Tree：
+当前已经在 Stage 02 B+Tree 之后实现固定页与文件缓存：
 
-- 保留 Get、Set、Delete、Scan 接口
-- 叶节点保存 value，内部节点保存分隔键
-- 叶链支持有序范围扫描
-- 小阶数节点便于观察叶分裂、内部节点分裂和根增长
-- 删除移除空叶并收缩单子节点根，暂不做最小占用率合并
+- 固定 4096 字节页和 PageID 文件偏移
+- GetPage 按需加载并缓存页，NewPage 分配零页
+- 修改后显式 Dirty，Flush 写回并执行 Sync
+- Close 刷盘后关闭文件，重启可读取已写入页
 
 代码位置：
 
 - `stages/stage01/kv`：Stage 01 基线实现
 - `stages/stage02/btree`：Stage 02 B+Tree 实现
+- `stages/stage03/pager`：Stage 03 Pager 实现
 
 当前明确不包含：
 
-- 文件、Pager 和 WAL
+- WAL 和提交边界
 - Schema、Table 和 SQL
 - 事务与崩溃恢复
 - HTTP 服务
@@ -57,11 +57,11 @@ go test -race ./...
 go vet ./...
 ```
 
-只运行 Stage 02：
+只运行 Stage 03：
 
 ```bash
-go test ./stages/stage02/btree
-go test -race ./stages/stage02/btree
+go test ./stages/stage03/pager
+go test -race ./stages/stage03/pager
 ```
 
 ## 按阶段学习
@@ -69,7 +69,7 @@ go test -race ./stages/stage02/btree
 阶段 tag 是不可变的教学快照。完成某一阶段后，先通过普通测试和 race 测试，再冻结 tag：
 
 ```bash
-git checkout stage-02-btree
+git checkout stage-03-pager
 go test ./...
 go test -race ./...
 ```
@@ -101,6 +101,7 @@ tag 不是生产版本号，而是可复现的学习节点。每个 tag 必须�
 ├── docs/tutorial/            # 总计划、阶段说明和验收标准
 ├── stages/stage01/kv/       # Stage 01 内存 KV
 ├── stages/stage02/btree/    # Stage 02 内存 B+Tree
+├── stages/stage03/pager/    # Stage 03 固定页与 PageCache
 ├── go.mod
 └── README.md
 ```
