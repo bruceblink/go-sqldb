@@ -108,10 +108,10 @@ Tag 是教学快照，不代表 semver 发布版本。每个 tag 必须指向一
 
 **任务**
 
-- 定义页大小、页号、文件头和页编码。
+- 定义页大小、页号和文件偏移。
 - 实现 PageCache：GetPage、NewPage、Dirty、Flush、Close。
 - 明确 cache miss、EOF、空页和页号越界语义。
-- 将 B+Tree 节点序列化为页，暂不引入事务。
+- 保持页内容为原始 buffer，B+Tree 节点序列化延后到持久化索引阶段。
 
 **测试**
 
@@ -122,6 +122,10 @@ Tag 是教学快照，不代表 semver 发布版本。每个 tag 必须指向一
 - 使用临时目录，禁止测试依赖固定本地路径。
 
 ### Stage 04：Durable KV / Recovery
+
+**范围决策**
+
+Stage 03 只完成固定页与 PageCache，因此 Stage 04 先选择 append-only WAL，持久化逻辑 KV mutation 和 commit record，不提前序列化 B+Tree 节点。这样可以独立验证日志格式、提交边界和恢复语义；B+Tree 页编码在后续持久化索引阶段单独引入。
 
 **任务**
 
@@ -297,11 +301,4 @@ Tag 是教学快照，不代表 semver 发布版本。每个 tag 必须指向一
 
 ## 8. 当前执行顺序
 
-当前是全新根提交，只保留教程计划、Stage 01 内存 KV 和 CI。
-
-下一步：
-
-1. 创建 `stage-01-memory-kv` 纯 tag；
-2. 实现 Stage 02 B+Tree，优先完成 leaf、split、range scan；
-3. 为 Stage 02 增加随机模型测试和树不变量检查；
-4. 再进入 Pager，不把未解决的大规模 split 缺陷带入持久化阶段。
+Stage 01、02、03 已冻结并发布。下一步先完成 Stage 04 WAL 的设计、失败矩阵和逻辑 KV 恢复实现，再讨论持久化 B+Tree 页编码。
