@@ -18,7 +18,7 @@ func TestRoundTripDeterministic(t *testing.T){
 }
 
 func TestNullableAndErrors(t *testing.T){
- s:=schema();row:=map[string]Value{"id":{Type:Int64,Int64:1},"name":{Type:String,String:"x"},"active":{Type:Bool,Bool:false},"note":{Type:Bytes,Null:true,Type:Bytes}}
+ s:=schema();row:=map[string]Value{"id":{Type:Int64,Int64:1},"name":{Type:String,String:"x"},"active":{Type:Bool,Bool:false},"note":{Type:Bytes,Null:true}}
  if _,err:=Encode(s,row);err!=nil{t.Fatal(err)}
  if _,err:=Encode(s,map[string]Value{"id":{Type:Int64,Int64:1},"name":{Type:String,String:"x"},"active":{Type:Bool,Bool:false}});!errors.Is(err,ErrInvalidValue){t.Fatal(err)}
  data,_:=Encode(s,row);if _,err:=Decode(Schema{Name:"users",Version:2,PrimaryKey:"id",Columns:s.Columns},data);!errors.Is(err,ErrSchemaMismatch){t.Fatal(err)}
