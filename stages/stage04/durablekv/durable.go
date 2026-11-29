@@ -9,10 +9,18 @@ import (
  "github.com/bruceblink/go-sqldb/stages/stage04/wal"
 )
 
+type mutationLog interface {
+ Append(uint64, []byte, []byte, bool) (uint64, error)
+ Commit(uint64) error
+ Sync() error
+ Close() error
+}
+
 type Store struct {
  mu sync.Mutex
  mem *kv.Memory
- log *wal.Writer
+ log mutationLog
+ failed bool
  txn uint64
 }
 
@@ -31,17 +39,19 @@ func (s *Store) Get(key []byte)([]byte,bool){return s.mem.Get(key)}
 
 func (s *Store) Set(key,value []byte) error {
  s.mu.Lock();defer s.mu.Unlock()
- if _,err:=s.log.Append(s.txn,key,value,false);err!=nil{return err}
- if err:=s.log.Commit(s.txn);err!=nil{return err}
- if err:=s.log.Sync();err!=nil{return err}
+ if s.failed { return wal.ErrFailed }
+ if _,err:=s.log.Append(s.txn,key,value,false);err!=nil{s.failed=true;return err}
+ if err:=s.log.Commit(s.txn);err!=nil{s.failed=true;return err}
+ if err:=s.log.Sync();err!=nil{s.failed=true;return err}
  return s.mem.Set(key,value)
 }
 
 func (s *Store) Delete(key []byte) error {
  s.mu.Lock();defer s.mu.Unlock()
- if _,err:=s.log.Append(s.txn,key,nil,true);err!=nil{return err}
- if err:=s.log.Commit(s.txn);err!=nil{return err}
- if err:=s.log.Sync();err!=nil{return err}
+ if s.failed { return wal.ErrFailed }
+ if _,err:=s.log.Append(s.txn,key,nil,true);err!=nil{s.failed=true;return err}
+ if err:=s.log.Commit(s.txn);err!=nil{s.failed=true;return err}
+ if err:=s.log.Sync();err!=nil{s.failed=true;return err}
  return s.mem.Delete(key)
 }
 
