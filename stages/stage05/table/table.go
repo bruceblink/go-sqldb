@@ -6,6 +6,7 @@ import (
  "encoding/hex"
  "errors"
  "fmt"
+ "sync"
 
  "github.com/bruceblink/go-sqldb/stages/stage05/codec"
 )
@@ -16,7 +17,7 @@ type KV interface {
  Delete([]byte) error
 }
 
-type Table struct { store KV; schema codec.Schema; prefix string }
+type Table struct { mu sync.Mutex; store KV; schema codec.Schema; prefix string }
 
 var (
  ErrDuplicateKey=errors.New("table: duplicate primary key")
@@ -40,6 +41,7 @@ func Open(store KV,s codec.Schema)(*Table,error) {
 func(t *Table) Schema() codec.Schema{return t.schema}
 
 func(t *Table) Insert(row map[string]codec.Value) error {
+ t.mu.Lock();defer t.mu.Unlock()
  key,err:=t.primary(row);if err!=nil{return err}
  k:=t.rowKey(key);if _,ok:=t.store.Get(k);ok{return ErrDuplicateKey}
  value,err:=codec.Encode(t.schema,row);if err!=nil{return err}
@@ -47,23 +49,25 @@ func(t *Table) Insert(row map[string]codec.Value) error {
 }
 
 func(t *Table) Get(key codec.Value)(map[string]codec.Value,error) {
+ t.mu.Lock();defer t.mu.Unlock()
  encoded,err:=t.primaryValue(key);if err!=nil{return nil,err}
  value,ok:=t.store.Get(t.rowKey(encoded));if !ok{return nil,ErrNotFound}
  return codec.Decode(t.schema,value)
 }
 
 func(t *Table) Update(key codec.Value,row map[string]codec.Value) error {
+ t.mu.Lock();defer t.mu.Unlock()
  old,err:=t.primaryValue(key);if err!=nil{return err}
  current,ok:=t.store.Get(t.rowKey(old));if !ok{return ErrNotFound}
- decoded,err:=codec.Decode(t.schema,current);if err!=nil{return err}
+ if _,err:=codec.Decode(t.schema,current);err!=nil{return err}
  supplied,err:=t.primary(row);if err!=nil{return err}
  if !bytes.Equal(old,supplied){return ErrPrimaryKey}
- _=decoded
  value,err:=codec.Encode(t.schema,row);if err!=nil{return err}
  return t.store.Set(t.rowKey(old),value)
 }
 
 func(t *Table) Delete(key codec.Value) error {
+ t.mu.Lock();defer t.mu.Unlock()
  encoded,err:=t.primaryValue(key);if err!=nil{return err}
  k:=t.rowKey(encoded);if _,ok:=t.store.Get(k);!ok{return ErrNotFound}
  return t.store.Delete(k)
@@ -77,16 +81,23 @@ func(t *Table) primaryValue(v codec.Value)([]byte,error) {
  col:=codec.Column{}
  for _,c:=range t.schema.Columns{if c.Name==t.schema.PrimaryKey{col=c;break}}
  if v.Null||v.Type!=col.Type{return nil,ErrPrimaryKey}
- var out []byte
- out=append(out,byte(v.Type))
+ out:=[]byte{byte(v.Type)}
  switch v.Type {
  case codec.Bool:if v.Bool{out=append(out,1)}else{out=append(out,0)}
- case codec.Int64:var b [8]byte;binary.BigEndian.PutUint64(b[:],uint64(v.Int64));out=append(out,b[:]...)
- case codec.String:out=appendLen(out,[]byte(v.String))
- case codec.Bytes:out=appendLen(out,v.Bytes)
+ case codec.Int64:
+  var b [8]byte
+  binary.BigEndian.PutUint64(b[:],uint64(v.Int64)^(uint64(1)<<63))
+  out=append(out,b[:]...)
+ case codec.String:out=append(out,orderedBytes([]byte(v.String))...)
+ case codec.Bytes:out=append(out,orderedBytes(v.Bytes)...)
  default:return nil,ErrPrimaryKey
  }
  return out,nil
+}
+func orderedBytes(p []byte)[]byte {
+ out:=make([]byte,0,len(p)+2)
+ for _,b:=range p {if b==0 {out=append(out,0,255)} else {out=append(out,b)}}
+ return append(out,0,0)
 }
 func(t *Table) rowKey(pk []byte)[]byte{return []byte(fmt.Sprintf("%s/row/%s",t.prefix,hex.EncodeToString(pk)))}
 func appendLen(dst,p []byte)[]byte{var b [4]byte;binary.BigEndian.PutUint32(b[:],uint32(len(p)));return append(append(dst,b[:]...),p...)}
