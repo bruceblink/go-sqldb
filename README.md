@@ -25,7 +25,7 @@
 教程入口见：
 [docs/tutorial/README.md](docs/tutorial/README.md)
 
-## 当前阶段：Stage 05 Table / Schema / Codec 设计
+## 当前阶段：Stage 05 Table / Schema / Codec 已完成
 
 当前已经冻结并发布 Stage 01 到 Stage 04：
 
@@ -34,7 +34,7 @@
 - `stage-03-pager`：固定 4096 字节页、PageCache、Dirty/Flush/Sync
 - `stage-04-durable-kv`：WAL、提交边界、崩溃尾部截断、重启 sequence 恢复、durable KV 和 I/O fail-stop
 
-Stage 05 当前处于设计阶段，重点定义独立 Codec、版本化 Schema、主键编码、逻辑 row key 以及 duplicate/not-found 错误语义。设计说明见 [docs/tutorial/stage-05-table.md](docs/tutorial/stage-05-table.md)。
+Stage 05 已完成设计、Codec、Table CRUD、主键排序编码、历史 row key 兼容和并发唯一性验收。设计说明见 [docs/tutorial/stage-05-table.md](docs/tutorial/stage-05-table.md)，实现位于 `stages/stage05/codec` 和 `stages/stage05/table`。
 
 代码位置：
 
@@ -107,7 +107,7 @@ tag 不是生产版本号，而是可复现的学习节点。每个 tag 必须�
 ├── stages/stage03/pager/       # 固定页与 PageCache
 ├── stages/stage04/wal/         # WAL、恢复与故障边界
 ├── stages/stage04/durablekv/   # durable KV
-├── stages/stage05/             # Table / Schema / Codec 设计
+├── stages/stage05/             # Table / Schema / Codec 已完成
 ├── go.mod
 └── README.md
 ```
