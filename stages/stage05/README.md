@@ -1,35 +1,27 @@
 # Stage 05：Table / Schema / Codec
 
-本阶段把 durable KV 组织成可验证的表模型，但不引入 SQL、二级索引或事务。
+本阶段把 Stage 04 durable KV 组织成可验证的表模型，不引入 SQL、二级索引或事务。
 
-## 设计边界
+## 已完成
 
-- table 依赖 Stage 01 的 KV contract 和 Stage 04 的 durable KV，不让 KV 认识行结构。
-- Schema 描述固定列、类型、nullable 和版本；Codec 只负责确定性编码/解码。
-- 主键是表 API 的唯一定位方式，编码必须可排序且不能与元数据 key 冲突。
-- 逻辑 key 采用 table/<table-name>/row/<encoded-primary-key>；表定义和行数据使用不同前缀。
-- Insert 遇到重复主键返回 ErrDuplicateKey，Get/Update/Delete 找不到行返回 ErrNotFound。
-- Update 不允许修改主键；schema 版本不匹配必须显式报错。
+- 独立、版本化 Codec：bool、int64、UTF-8 string、bytes、nullable bitmap、长度前缀和严格 trailing-byte 校验
+- Schema 元数据持久化与版本校验
+- 碰撞安全的逻辑 row key，当前格式使用 row/v2；有符号 int64 保持数值序，string/bytes 保持字典序
+- Insert/Get/Update/Delete，以及 ErrDuplicateKey、ErrNotFound、ErrSchemaMismatch、ErrPrimaryKey
+- 多个 Table handle 共享同一 KV 时的进程内互斥
+- 兼容 Stage 05 早期实现的 v1 row key，避免升级后旧行不可读或重复插入
+- durable KV 重启恢复、Codec round-trip、边界错误、并发唯一性和 key ordering 测试
 
-## 计划接口
+## 明确边界
 
-后续实现将提供：
+本阶段不实现二级索引、范围扫描、事务 API、SQL parser、B+Tree 节点序列化或跨进程锁。范围扫描属于 Stage 06 索引阶段；事务和并发控制分别属于 Stage 07/08。
 
-- Column{Name, Type, Nullable}
-- Schema{Name, Version, PrimaryKey, Columns}
-- 独立 Codec.Encode/Decode
-- Table.Insert/Get/Update/Delete
+## 验收命令
 
-第一版只支持确定性基础类型：bool、有符号整数、UTF-8 字符串和 bytes。浮点、嵌套结构和自动 schema migration 延后。
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+```
 
-## 验收矩阵
-
-- 各字段类型和 nullable round-trip
-- 截断、未知类型、版本不匹配和 trailing bytes 明确报错
-- 主键唯一性、空主键、二进制安全和字典序编码
-- Update 不改变主键
-- 删除不存在行和读取不存在行返回 ErrNotFound
-- durable KV 重启后表定义和行数据完整恢复
-- 编码器不暴露内部 buffer，go test -race ./... 通过
-
-本阶段不实现二级索引、范围查询、事务 API、SQL parser 或 B+Tree 节点序列化。
+冻结前必须确认所有命令通过，并从本阶段合并 commit 创建不可变的 stage-05-table tag。
