@@ -31,12 +31,12 @@
 ## 如何学习某个阶段
 
 ```bash
-git checkout stage-01-memory-kv
+git checkout stage-02-btree
 go test ./...
 go test -race ./...
 ```
 
-阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。主分支只接收已经通过前一阶段契约的代码。
+阶段 tag 是不可变的教学快照。新实现先在分支和 PR 中完成，验收通过后再创建 tag。Stage 02 的详细实现说明见 [`stage-02-btree.md`](stage-02-btree.md)。主分支只接收已经通过前一阶段契约的代码。
 
 ## 与 Build Your Own Database 的关系
 
