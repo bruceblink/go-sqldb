@@ -52,9 +52,10 @@ func TestPrimaryKeyOrder(t *testing.T) {
  ints:=[][]byte{}
  for _,v:=range []int64{-1,0,1}{k,err:=tab.primaryValue(codec.Value{Type:codec.Int64,Int64:v});if err!=nil{t.Fatal(err)};ints=append(ints,k)}
  if !(bytes.Compare(ints[0],ints[1])<0&&bytes.Compare(ints[1],ints[2])<0){t.Fatalf("integer keys not ordered: %x",ints)}
+ tab.schema.PrimaryKey="name";tab.schema.Columns=[]codec.Column{{Name:"name",Type:codec.String}}
  strings:=[][]byte{}
- for _,v:=range []string{"aa","z","za"}{k,err:=tab.primaryValue(codec.Value{Type:codec.Int64,Int64:int64(len(v))});if err!=nil{t.Fatal(err)};strings=append(strings,orderedBytes([]byte(v)))}
- if !(bytes.Compare(strings[0],strings[1])<0&&bytes.Compare(strings[1],strings[2])<0){t.Fatalf("string encodings not ordered: %x",strings)}
+ for _,v:=range []string{"aa","z","za"}{k,err:=tab.primaryValue(codec.Value{Type:codec.String,String:v});if err!=nil{t.Fatal(err)};strings=append(strings,k)}
+ if !(bytes.Compare(strings[0],strings[1])<0&&bytes.Compare(strings[1],strings[2])<0){t.Fatalf("string keys not ordered: %x",strings)}
 }
 type memoryKV struct{mu sync.Mutex; data map[string][]byte}
 func newMemoryKV()*memoryKV{return &memoryKV{data:map[string][]byte{}}}
