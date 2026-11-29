@@ -9,7 +9,27 @@ const headerSize=32
 var(ErrCorrupt=errors.New("wal: corrupt record");ErrSequence=errors.New("wal: invalid sequence");ErrCommit=errors.New("wal: invalid commit"))
 type Mutation struct{Seq uint64;Txn uint64;Key []byte;Value []byte;Delete bool}
 type Writer struct{mu sync.Mutex;f *os.File;next uint64;pending map[uint64]uint32}
-func Open(path string)(*Writer,error){f,e:=os.OpenFile(path,os.O_CREATE|os.O_RDWR|os.O_APPEND,0600);if e!=nil{return nil,e};return &Writer{f:f,next:1,pending:make(map[uint64]uint32)},nil}
+func Open(path string)(*Writer,error){
+ last,e:=highestSequence(path);if e!=nil{return nil,e}
+ f,e:=os.OpenFile(path,os.O_CREATE|os.O_RDWR|os.O_APPEND,0600);if e!=nil{return nil,e}
+ return &Writer{f:f,next:last+1,pending:make(map[uint64]uint32)},nil
+}
+func highestSequence(path string)(uint64,error){
+ data,e:=os.ReadFile(path);if os.IsNotExist(e){return 0,nil};if e!=nil{return 0,e}
+ var off,last uint64
+ for off<uint64(len(data)){
+  rem:=uint64(len(data))-off;if rem<uint64(headerSize){break}
+  h:=data[off:off+headerSize]
+  if binary.BigEndian.Uint32(h[0:4])!=pageMagic||binary.BigEndian.Uint16(h[4:6])!=version{return 0,ErrCorrupt}
+  seq:=binary.BigEndian.Uint64(h[8:16]);kl:=uint64(binary.BigEndian.Uint32(h[24:28]));vl:=uint64(binary.BigEndian.Uint32(h[28:32]))
+  total:=uint64(headerSize)+kl+vl+4;if total>rem{break}
+  body:=data[off:off+total-4]
+  if crc32.ChecksumIEEE(body)!=binary.BigEndian.Uint32(data[off+total-4:off+total]){return 0,ErrCorrupt}
+  if seq<=last{return 0,ErrSequence}
+  last=seq;off+=total
+ }
+ return last,nil
+}
 func(w *Writer)Append(txn uint64,key,value []byte,del bool)(uint64,error){w.mu.Lock();defer w.mu.Unlock();if w.f==nil{return 0,os.ErrClosed};seq:=w.next;w.next++;flags:=byte(0);if del{flags=1};if e:=writeRecord(w.f,mutationKind,flags,seq,txn,key,value);e!=nil{return 0,e};w.pending[txn]++;return seq,nil}
 func(w *Writer)Commit(txn uint64)error{w.mu.Lock();defer w.mu.Unlock();if w.f==nil{return os.ErrClosed};n:=w.pending[txn];if n==0{return ErrCommit};if e:=writeRecord(w.f,commitKind,0,w.next,txn,u32(n),nil);e!=nil{return e};w.next++;delete(w.pending,txn);return nil}
 func(w *Writer)Sync()error{w.mu.Lock();defer w.mu.Unlock();if w.f==nil{return os.ErrClosed};return w.f.Sync()}
