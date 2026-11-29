@@ -30,3 +30,7 @@ go test ./stages/stage04/wal
 go test -race ./stages/stage04/wal
 go vet ./stages/stage04/wal
 ```
+
+## I/O 故障边界
+
+Append、Commit 或 Sync 的 I/O 错误使 writer 停止后续写入；短写视为错误。Durable KV 在日志同步成功之前不修改内存，失败后拒绝后续写操作。Get 仍返回最后确认的内存状态，不代表磁盘实际状态。Sync 失败时提交结果未知，关闭并重新打开后以有效日志为准。故障注入测试模拟部分写入和同步错误，不等同于真实断电测试。
