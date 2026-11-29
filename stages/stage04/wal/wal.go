@@ -18,6 +18,7 @@ const headerSize = 32
 var (
 	ErrCorrupt  = errors.New("wal: corrupt record")
 	ErrSequence = errors.New("wal: invalid sequence")
+	ErrFailed = errors.New("wal: writer failed; reopen required")
 	ErrCommit   = errors.New("wal: invalid commit")
 )
 
@@ -29,9 +30,16 @@ type Mutation struct {
 	Delete bool
 }
 
+type walFile interface {
+	io.Writer
+	Sync() error
+	Close() error
+}
+
 type Writer struct {
 	mu        sync.Mutex
-	f         *os.File
+	f         walFile
+	failed bool
 	next      uint64
 	pending   map[uint64]uint32
 	abandoned map[uint64]struct{}
@@ -104,6 +112,7 @@ func (w *Writer) Append(txn uint64, key, value []byte, del bool) (uint64, error)
 	if w.f == nil {
 		return 0, os.ErrClosed
 	}
+	if w.failed { return 0, ErrFailed }
 	if _, abandoned := w.abandoned[txn]; abandoned {
 		return 0, ErrCommit
 	}
@@ -117,6 +126,7 @@ func (w *Writer) Append(txn uint64, key, value []byte, del bool) (uint64, error)
 		flags = 1
 	}
 	if e := writeRecord(w.f, mutationKind, flags, seq, txn, key, value); e != nil {
+		w.failed = true
 		return 0, e
 	}
 	w.pending[txn]++
@@ -129,6 +139,7 @@ func (w *Writer) Commit(txn uint64) error {
 	if w.f == nil {
 		return os.ErrClosed
 	}
+	if w.failed { return ErrFailed }
 	if w.next == 0 {
 		return ErrSequence
 	}
@@ -137,6 +148,7 @@ func (w *Writer) Commit(txn uint64) error {
 		return ErrCommit
 	}
 	if e := writeRecord(w.f, commitKind, 0, w.next, txn, u32(n), nil); e != nil {
+		w.failed = true
 		return e
 	}
 	w.next++
@@ -150,7 +162,9 @@ func (w *Writer) Sync() error {
 	if w.f == nil {
 		return os.ErrClosed
 	}
-	return w.f.Sync()
+	if w.failed { return ErrFailed }
+	if err := w.f.Sync(); err != nil { w.failed = true; return err }
+	return nil
 }
 
 func (w *Writer) Close() error {
@@ -183,11 +197,11 @@ func writeRecord(w io.Writer, kind, flags byte, seq, txn uint64, key, val []byte
 	body := append(append(h, key...), val...)
 	tail := make([]byte, 4)
 	binary.BigEndian.PutUint32(tail, crc32.ChecksumIEEE(body))
-	if _, e := w.Write(body); e != nil {
+	if n, e := w.Write(body); e != nil {
 		return e
-	}
-	_, e := w.Write(tail)
-	return e
+	} else if n != len(body) { return io.ErrShortWrite }
+	if n, e := w.Write(tail); e != nil { return e } else if n != len(tail) { return io.ErrShortWrite }
+	return nil
 }
 
 type pendingTxn struct {
