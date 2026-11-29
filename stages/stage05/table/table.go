@@ -57,7 +57,7 @@ func(t *Table) Insert(row map[string]codec.Value) error {
 func(t *Table) Get(key codec.Value)(map[string]codec.Value,error) {
  t.mu.Lock();defer t.mu.Unlock()
  encoded,err:=t.primaryValue(key);if err!=nil{return nil,err}
- value,ok:=t.store.Get(t.rowKey(encoded));if !ok {legacy,err:=t.legacyValue(key);if err!=nil{return nil,err};value,ok=t.store.Get(legacy)}
+ value,ok:=t.store.Get(t.rowKey(encoded));if !ok {legacy,err:=t.legacyOrderedValue(key);if err!=nil{return nil,err};value,ok=t.store.Get(legacy)}
  if !ok {legacy,err:=t.legacyValue(key);if err!=nil{return nil,err};value,ok=t.store.Get(legacy)}
  if !ok{return nil,ErrNotFound};return codec.Decode(t.schema,value)
 }
