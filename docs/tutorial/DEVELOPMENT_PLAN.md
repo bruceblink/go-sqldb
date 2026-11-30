@@ -301,4 +301,4 @@ Stage 03 只完成固定页与 PageCache，因此 Stage 04 先选择 append-only
 
 ## 8. 当前执行顺序
 
-Stage 01、02、03、04 已冻结并发布。下一步从 stage-04-durable-kv 开始完成 Stage 05 的 Table、Schema、Codec 和主键建模，再进入二级索引。
+Stage 01 至 Stage 04 已冻结。Stage 05 已完成 Table、Schema、Codec、主键有序编码及历史键兼容性修订，并通过 Go 1.27.4 隔离验收。待修复 PR 合并、主线 CI 通过且按维护者授权重新冻结 `stage-05-table` 后，方可开始 Stage 06。原始 Stage 05 快照为 `40e0c601a7cd4347088d7b16cdf5b6d0573adf20`；本次不开发 Stage 06。
