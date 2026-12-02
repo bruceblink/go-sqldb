@@ -1,5 +1,7 @@
 # go-sqldb
 
+> **联合开发说明（2026-12-02）**：本仓库保留为数据库实现、阶段源码和冻结测试输入的事实来源。后续数据库开发、实验适配、Guest 验收、CI、审查和合并统一由 [ForgeLab Database Systems Lab](https://github.com/bruceblink/forgelab/issues/16) 主导。本仓库不再单独维护独立开发路线；请以 ForgeLab 的 DBL 计划和 PR 作为后续进度入口。
+
 从零实现数据库的 Go 教学项目。
 
 本仓库已经从全新根提交开始，不再承载旧版固定 Row、旧 Pager/B+Tree、SQL parser 和 HTTP 示例的历史实现。新的主线按照“先存储、后持久化、再事务/并发、最后 SQL 与适配层”的顺序逐步构建。
